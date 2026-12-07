@@ -1,6 +1,6 @@
 # Voice Screener
 
-A voice agent that holds a three-minute candidate screening call in the browser. After the call it writes a structured candidate profile in which every field cites the transcript turns it came from. It then rates the candidate against three sample roles and recommends a next step. A person approves or rejects that step on a local review page.
+A voice agent that holds a three-minute candidate screening call in the browser. After the call it writes a structured candidate profile in which every field cites the transcript turns it came from. It then rates the candidate against four sample roles and recommends a next step. A person approves or rejects that step on a local review page.
 
 It is built on [Pipecat](https://github.com/pipecat-ai/pipecat) and runs locally on Windows. Every service it uses is on a free tier or free sign-up credit. The interview script, profile fields, roles and limits are all JSON files in `config/`, so the screener can be changed without touching code.
 
@@ -282,7 +282,7 @@ These figures were checked on 24 Nov 2026. Free tiers change, so your own dashbo
 |---|---|
 | `config/interview.json` | Agent name, role context, the six topics (question, objective, up to two follow-ups, optional), opening and closing lines, call length |
 | `config/profile.schema.json` | Profile field names and descriptions. The single source of truth: the extraction prompt, the validator and the review page all read it |
-| `config/roles.json` | The three roles, their must-haves and nice-to-haves, and the follow-up question for each |
+| `config/roles.json` | The four roles, their must-haves and nice-to-haves, and the follow-up question for each |
 | `config/extraction.json`, `config/matching.json` | Post-call prompts and labels |
 | `config/voice.json` | Speech-to-text, LLM and text-to-speech models; retry and pacing settings |
 | `config/personas/*.json` | Character cards (`card` for the person or model playing the candidate, `ground_truth` for the checker) and `expected.json` outcomes |

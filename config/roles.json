@@ -107,6 +107,45 @@
           "follow_up_question": "What draws you to working at a tech company?"
         }
       ]
+    },
+    {
+      "id": "ai_automation_developer",
+      "title": "AI Automation Developer",
+      "summary": "Finding manual back-office processes at a South African financial services firm and automating them with LLMs, APIs and workflow tools. Fully remote within South Africa.",
+      "must_haves": [
+        {
+          "id": "process_analysis",
+          "text": "Analyses manual business processes and identifies what can be automated, with a concrete example.",
+          "follow_up_question": "Tell me about a manual process you analysed and what you found could be automated."
+        },
+        {
+          "id": "built_automations",
+          "text": "Has built working automations or AI integrations, for example with LLMs, APIs or workflow tools.",
+          "follow_up_question": "What automations or AI integrations have you built, and what did they do?"
+        },
+        {
+          "id": "remote_ok",
+          "text": "Willing to work fully remote from anywhere in South Africa.",
+          "follow_up_question": "Are you happy to work fully remote, and are you based in South Africa?"
+        },
+        {
+          "id": "available_one_month",
+          "text": "Can start within one month (notice period of one month or less).",
+          "follow_up_question": "What is your notice period, and when could you start?"
+        }
+      ],
+      "nice_to_haves": [
+        {
+          "id": "llm_apis",
+          "text": "Hands-on experience with LLM APIs.",
+          "follow_up_question": "Which LLM APIs have you worked with, and for what?"
+        },
+        {
+          "id": "stakeholder_scoping",
+          "text": "Has worked directly with business stakeholders to scope what to automate.",
+          "follow_up_question": "Have you worked with business teams to decide what to automate?"
+        }
+      ]
     }
   ]
 }

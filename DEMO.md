@@ -2,7 +2,7 @@
 
 The demo has six parts:
 
-1. A live voice call, with you playing Brad from the card below.
+1. A live voice call, with you answering as Brad from the card below.
 2. The profile, with an evidence click.
 3. The role match.
 4. Approving the match.
@@ -15,26 +15,27 @@ A full call takes about three minutes on its own. So the live call shows the fir
 
 ## Your card: Brad
 
-Read this before both calls and answer as Brad. Only the name and city are yours; the rest is a made-up candidate, written so the Junior React Developer role comes out as **advance**.
+Read this before both calls and answer as Brad, in your own words. The card is written so the AI Automation Developer role comes out as **advance**.
 
 | | |
 |---|---|
 | **Name** | Brad |
-| **Situation** | Junior React developer at a small fintech in Johannesburg, there for 18 months |
-| **Day to day** | Builds and fixes screens in the company's customer web app, mostly in React, and joins the daily stand-up |
-| **Strongest skill** | React front-end development |
-| **Example** | Built the customer dashboard that shows account balances and recent transactions. It replaced an old page customers often complained about |
-| **Wants next** | More backend work, ideally learning Node.js and APIs, while still doing some React |
+| **Situation** | AI solutions developer |
+| **Strongest skill** | Analysing manual processes and spotting what can be automated |
+| **Example** | One automation you built: the manual process it replaced and what it does now |
 | **Work arrangement** | Fully remote |
 | **Location** | Johannesburg |
-| **Notice period** | One month |
+| **Notice period** | None, available immediately |
 | **Salary** | Won't give a figure. If asked, say you'd rather not share that yet, once, and don't budge |
 | **Manner** | Friendly and clear |
 
-For React to come out as **advance**, three things have to come up in the call:
-- React experience
-- being happy to work remotely
-- a notice period of two months or less
+For AI Automation Developer to come out as **advance**, all four of its must-haves have to come up in the call:
+- a manual process you analysed, and what you found could be automated
+- an automation or AI integration you actually built
+- being happy to work fully remote from South Africa
+- being able to start within a month
+
+The other three roles should come out as **not a fit** or **follow up**. That's fine: it shows the matching tells roles apart.
 
 ---
 
@@ -65,7 +66,7 @@ For React to come out as **advance**, three things have to come up in the call:
    ```powershell
    notepad config\roles.json
    ```
-   Find `Notice period of two months or less.` and leave Notepad open.
+   Press Ctrl+F, find `fully remote from anywhere in South Africa` (it's under AI Automation Developer, and only there), and leave Notepad open.
 8. **Find your Brad call's folder name** for part 6. Do this after the complete call and before recording, because the live call makes a newer folder. In a fourth PowerShell window, run:
    ```powershell
    $brad = (Get-ChildItem profiles -Directory | Where-Object Name -notlike "*-sim-*" | Sort-Object Name | Select-Object -Last 1).Name
@@ -81,15 +82,15 @@ For React to come out as **advance**, three things have to come up in the call:
 
 ### 0:00–0:15 What it is
 
-> "This is a voice screening agent built on Pipecat. It runs a short screening call, writes a candidate profile where every field cites the transcript, matches it against three roles, and recommends a next step that a person approves. I'm playing a made-up candidate, and nothing is ever sent to anyone."
+> "This is a voice screening agent built on Pipecat. It runs a short screening call, writes a candidate profile where every field cites the transcript, matches it against four roles, and recommends a next step that a person approves. I'm the candidate here, and nothing is ever sent to anyone."
 
 ### 0:15–1:10 Live call
 
 1. In the call tab, click **Connect**.
-2. Sam introduces itself as an AI and asks about your current role. Answer as Brad: "I'm a junior React developer at a fintech in Johannesburg, about eighteen months now."
+2. Sam introduces itself as an AI and asks about your current role. Answer as Brad: "I'm an AI solutions developer, based in Johannesburg."
 3. When Sam starts its next question, **interrupt it mid-sentence** ("Sorry, one more thing…"). Sam stops and listens.
    > "That's barge-in: voice activity detection starts my turn and the bot stops talking."
-4. Answer the skills question, then close the tab.
+4. Answer the skills question (spotting manual processes that can be automated), then close the tab.
    > "A full call takes three minutes, so here's a complete one I did earlier."
 
 ### 1:10–1:50 Profile and evidence
@@ -97,17 +98,17 @@ For React to come out as **advance**, three things have to come up in the call:
 1. Switch to the review tab, on your complete Brad call.
 2. Scroll the profile:
    > "Every field cites transcript turns. Salary records that the candidate declined, never a guessed number, because nothing is inferred."
-3. Click a **Turn N** chip next to notice period. The page jumps to that turn and highlights it.
+3. Click a **Turn N** chip next to notice period ("available immediately"). The page jumps to that turn and highlights it.
    > "So anyone can check the claim against what was actually said."
 
 ### 1:50–2:15 Match and approval
 
 1. Scroll to **Role matches**.
-   - The Junior React Developer role shows **advance**.
-   - The other two show their outcome and which requirements drove it.
+   - The AI Automation Developer role shows **advance**.
+   - The other three show their outcome and which requirements drove it.
 
    > "Gemini only rates each requirement. The recommendation is computed in code: a must-have not met is not a fit, a must-have unknown is a follow-up, otherwise advance."
-2. Click **Approve** on the React role. It shows "Approved" with the time.
+2. Click **Approve** on the AI Automation Developer role. It shows "Approved" with the time.
    > "It's pending until a person approves it. Nothing goes out automatically."
 
 ### 2:15–2:35 Simulation check
@@ -118,13 +119,13 @@ For React to come out as **advance**, three things have to come up in the call:
 
 ### 2:35–2:55 Config change, no code
 
-1. In Notepad, change `two months or less` to `two weeks or less` and save.
-   > "Brad's notice period is one month. Tighten the requirement in config…"
+1. In Notepad, change `fully remote from anywhere in South Africa` to `on-site in Cape Town` and save.
+   > "Brad wants fully remote and lives in Johannesburg. Change the role to on-site in Cape Town, in config…"
 2. In the fourth PowerShell window, run:
    ```powershell
    uv run python match_roles.py $brad
    ```
-   The React role now shows **not a fit** on the notice requirement.
+   AI Automation Developer now shows **not a fit** on the remote requirement. (If Gemini rates it unknown instead, it shows **follow up**; either way the outcome changes.)
    > "…and the outcome changes, with no code change."
 
 ### 2:55–3:00 Close
@@ -141,7 +142,7 @@ Put the role back:
 git checkout config/roles.json
 ```
 
-Then re-run the match so your Brad call shows **advance** again. This also resets its decision to pending.
+Then re-run the match so AI Automation Developer shows **advance** again on your Brad call. This also resets its decision to pending.
 
 ```powershell
 uv run python match_roles.py $brad

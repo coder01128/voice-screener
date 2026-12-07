@@ -179,7 +179,7 @@ All names and details are invented. Claude Code writes the roles in Ticket 04 so
 
 ### Ticket 04: Matching and next step
 
-- `config/roles.json`: three synthetic roles: a junior React developer (remote allowed), a data engineer (must-haves include SQL, pipelines and a cloud platform; hybrid Johannesburg) and an operations coordinator. Each has must-haves and nice-to-haves, written so the persona outcomes in Ticket 02B are the correct ones.
+- `config/roles.json`: three synthetic roles: a junior React developer (remote allowed), a data engineer (must-haves include SQL, pipelines and a cloud platform; hybrid Johannesburg) and an operations coordinator. A fourth, an AI automation developer (fully remote), was added later for the demo call. Each has must-haves and nice-to-haves, written so the persona outcomes in Ticket 02B are the correct ones.
 - For each role, Gemini rates every requirement as met, partly met, not met or unknown, with evidence turn numbers from the transcript, and gives a one-line reason.
 - The recommendation is calculated **in code** from those ratings, not decided by the LLM: any must-have rated not met gives "not a fit"; any must-have unknown gives "follow up", with the specific questions to ask; otherwise "advance".
 - Recommendation status starts as `pending`. Nothing is sent anywhere. A person changes it to approved or rejected on the review page.
