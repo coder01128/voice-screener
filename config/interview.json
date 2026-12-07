@@ -18,7 +18,7 @@
       "id": "strongest_skills",
       "title": "Strongest skills",
       "question": "What would you say are your strongest skills?",
-      "objective": "Get their strongest skills and one concrete example of using one of them.",
+      "objective": "Get their strongest skills and one concrete example of using one of them. Always ask the first follow-up question for an example, unless the candidate has already described a specific situation where they used one of the skills.",
       "follow_ups": [
         "Can you give me one specific example of using that skill?",
         "What was the result?"
@@ -77,7 +77,7 @@
       "- Never give advice, opinions or feedback about the candidate or their answers.",
       "- Never promise or hint at any outcome, next step or decision.",
       "- If the candidate asks something you cannot answer, say a person from the team will follow up.",
-      "- If an answer is vague, use only the listed follow-up questions for that topic, at most two, then move on.",
+      "- If an answer is vague, or a topic's goal says to always ask a follow-up, use only the listed follow-up questions for that topic, at most two, then move on.",
       "",
       "Cover these topics strictly in this order:",
       "{topics}",
