@@ -144,6 +144,24 @@ def build_interviewer_prompt(config: InterviewConfig) -> str:
     )
 
 
+def _normalise(text: str) -> str:
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", text.lower()).split())
+
+
+def last_topic_asked(config: InterviewConfig, interviewer_lines: list[str]) -> bool:
+    """Whether the interviewer has already asked the last topic's question.
+
+    Used when Gemini sends no reply at all after a retry: if the last topic has
+    been asked, the call is over and code ends it with the closing line. The
+    prompt tells the interviewer to ask each question as written, so this
+    looks for the question's words (case and punctuation ignored). If the
+    interviewer paraphrased it, this says no and the call-length limit remains
+    the backstop.
+    """
+    question = _normalise(config.topics[-1].question)
+    return any(question in _normalise(line) for line in interviewer_lines)
+
+
 def build_opening_line(config: InterviewConfig) -> str:
     """What the interviewer says first: introduction, AI disclosure, first question."""
     return config.prompt.opening_template.format(

@@ -14,11 +14,21 @@ Every Gemini request made here waits for a slot from a per-model pacer, so a
 process never exceeds the free tier's requests-per-minute cap (it waits
 instead of getting a 429). The wait happens before Pipecat's slow-start retry
 timer starts, so pacing never triggers a retry.
+
+The interviewer's service also re-sends a request once if Gemini's reply is
+empty: no words and no tool call (seen after the salary answer, where Gemini
+went quiet instead of calling the end tool, and the call sat silent). The
+chunks of a reply are held back until one carries words or a tool call, so an
+empty reply never reaches the pipeline and the retry starts clean. If the
+retry is empty too, an optional handler runs (the voice bot uses it to end the
+call once the last topic has been asked).
 """
 
 import asyncio
 import time
 from collections import deque
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import aclosing
 from dataclasses import dataclass, field
 
 from google import genai
@@ -78,7 +88,63 @@ def _paced(llm: GoogleLLMService, limiter: RateLimiter) -> GoogleLLMService:
     return llm
 
 
-def interviewer_llm(voice: VoiceConfig, interview: InterviewConfig, api_key: str) -> GoogleLLMService:
+def _has_content(chunk) -> bool:
+    """Whether a streamed chunk carries words or a tool call (thinking doesn't count)."""
+    for candidate in chunk.candidates or []:
+        if not candidate.content:
+            continue
+        for part in candidate.content.parts or []:
+            if getattr(part, "thought", False):
+                continue
+            if part.text or (part.function_call and part.function_call.name):
+                return True
+            if part.inline_data and part.inline_data.data:
+                return True
+    return False
+
+
+EmptyReplyHandler = Callable[[], Awaitable[None]]
+
+
+def _retry_if_empty(llm: GoogleLLMService, on_still_empty: EmptyReplyHandler | None) -> GoogleLLMService:
+    original = llm._stream_response
+
+    async def stream_response(context) -> AsyncIterator:
+        for attempt in (1, 2):
+            held: list | None = []
+            async with aclosing(original(context)) as stream:
+                async for chunk in stream:
+                    if held is None:
+                        yield chunk
+                    elif _has_content(chunk):
+                        for earlier in held:
+                            yield earlier
+                        held = None
+                        yield chunk
+                    else:
+                        held.append(chunk)
+            if held is None:
+                return
+            if attempt == 1:
+                logger.warning(f"{llm}: Gemini sent an empty reply (no words, no tool call); sending it again")
+        # Still empty: pass on what arrived (usage data only) and let the caller decide.
+        for earlier in held:
+            yield earlier
+        logger.warning(f"{llm}: Gemini's reply was empty again after the retry")
+        if on_still_empty is not None:
+            await on_still_empty()
+
+    llm._stream_response = stream_response
+    return llm
+
+
+def interviewer_llm(
+    voice: VoiceConfig,
+    interview: InterviewConfig,
+    api_key: str,
+    on_empty_reply: EmptyReplyHandler | None = None,
+) -> GoogleLLMService:
+    """on_empty_reply runs if a reply is still empty after its one retry."""
     llm = GoogleLLMService(
         api_key=api_key,
         settings=GoogleLLMService.Settings(
@@ -88,6 +154,7 @@ def interviewer_llm(voice: VoiceConfig, interview: InterviewConfig, api_key: str
         retry_on_timeout=voice.llm_retry_if_slow_to_start,
         retry_timeout_secs=voice.llm_first_reply_timeout_secs,
     )
+    _retry_if_empty(llm, on_empty_reply)
     return _paced(llm, limiter_for(voice.llm_model, voice.llm_max_requests_per_minute))
 
 

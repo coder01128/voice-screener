@@ -544,6 +544,14 @@ async def check_simulation_loop(cfg):
     check("empty interviewer reply stops the run instead of looping",
           result.end_reason == END_REASON_NO_INTERVIEWER_REPLY)
 
+    from screener.call_end import END_REASON_LAST_TOPIC_NO_REPLY
+    script = [Reply(text=t.question) for t in cfg.topics[1:]] + [Reply()]
+    result = await run_simulated_call(cfg, sim, fake_interviewer(script), fake_persona())
+    turns = result.transcript.turns
+    check("empty reply after the last topic: closing line, same as the voice bot",
+          result.end_reason == END_REASON_LAST_TOPIC_NO_REPLY and turns[-1]["text"] == cfg.prompt.closing_line
+          and turns[-2]["speaker"] == CANDIDATE)
+
 
 async def check_reply_parsing_and_counting():
     section("Gemini reply parsing and request counting (real Pipecat path, fake stream)")
@@ -589,6 +597,101 @@ async def check_reply_parsing_and_counting():
     counter = RequestCounter(retrying)
     r = await reply(retrying, LLMContext())
     check("a slow-start retry counts as two requests", counter.count == 2 and r.text == "Hello.")
+
+
+async def check_empty_reply_retry(cfg):
+    """Gemini sometimes replies with nothing: no words, no tool call (seen after the
+    salary answer, which left the voice call silent). Fake streams, no network."""
+    section("Empty Gemini reply: one retry, then end after the last topic (fake stream)")
+    from google.genai import types
+
+    from pipecat.services.google.llm import GoogleLLMService
+    from screener.llm import RequestCounter, _retry_if_empty, interviewer_llm, reply
+    from screener.config import load_voice_config
+
+    def chunk(*parts):
+        return types.GenerateContentResponse(candidates=[types.Candidate(content=types.Content(role="model", parts=list(parts)))])
+
+    empty = [chunk(types.Part(text="Thinking it over.", thought=True)),
+             chunk(types.Part(text="", thought_signature=b"sig-of-empty-reply"))]
+
+    def scripted(llm, script):
+        """Each request plays the next list of chunks."""
+        queue = list(script)
+
+        async def stream(_ctx):
+            chunks = queue.pop(0)
+
+            async def gen():
+                for c in chunks:
+                    yield c
+            return gen()
+
+        llm._stream_content = stream
+
+    def service(on_still_empty=None):
+        llm = GoogleLLMService(api_key="offline-dummy")
+        return _retry_if_empty(llm, on_still_empty)
+
+    llm = service()
+    scripted(llm, [empty, [chunk(types.Part(text="Thanks. Where are you based?"))]])
+    counter = RequestCounter(llm)
+    seen = [c async for c in llm._stream_response(LLMContext())]
+    texts = [p.text for c in seen for cand in c.candidates for p in cand.content.parts if p.text and not p.thought]
+    signatures = [p.thought_signature for c in seen for cand in c.candidates for p in cand.content.parts if p.thought_signature]
+    check("empty reply is re-sent once and the second reply comes through",
+          counter.count == 2 and texts == ["Thanks. Where are you based?"])
+    check("nothing from the empty reply reaches the pipeline (no stray thought signature)", signatures == [])
+
+    calls = []
+
+    async def on_still_empty():
+        calls.append(1)
+
+    llm = service(on_still_empty)
+    scripted(llm, [empty, empty])
+    counter = RequestCounter(llm)
+    r = await reply(llm, LLMContext())
+    check("empty twice: stops after one retry and calls the handler once",
+          counter.count == 2 and calls == [1] and r.text == "" and r.function_calls == [])
+
+    calls.clear()
+    llm = service(on_still_empty)
+    scripted(llm, [[chunk(types.Part(text="Hello.")), chunk(types.Part(text="", thought_signature=b"sig"))]])
+    counter = RequestCounter(llm)
+    seen = [c async for c in llm._stream_response(LLMContext())]
+    check("a normal reply is sent once, untouched, handler not called",
+          counter.count == 1 and len(seen) == 2 and calls == [])
+
+    llm = service(on_still_empty)
+    scripted(llm, [empty, [chunk(types.Part(function_call=types.FunctionCall(name=cfg.prompt.end_tool_name, args={})))]])
+    r = await reply(llm, LLMContext())
+    check("a retry that calls the end tool counts as a reply", r.function_calls == [cfg.prompt.end_tool_name] and calls == [])
+
+    llm = interviewer_llm(load_voice_config(), cfg, "offline-dummy")
+    check("the interviewer service has the empty-reply retry", llm._stream_response.__name__ == "stream_response")
+
+    from screener.interview import last_topic_asked
+    last_q = cfg.topics[-1].question
+    asked = [build_opening_line(cfg)] + [t.question for t in cfg.topics[1:-1]]
+    check("last topic not yet asked: no", last_topic_asked(cfg, asked) is False)
+    check("last topic asked with words around it, different case and punctuation: yes",
+          last_topic_asked(cfg, asked + [f"Okay. {last_q.upper().replace('?', '')} Take your time."]) is True)
+
+    from screener.call_end import END_REASON_LAST_TOPIC_NO_REPLY
+    order: list[str] = []
+    worker, mute = FakeWorker(order), WrapUpMuteStrategy()
+    ender = CallEnder(mute)
+    ender.attach(worker)
+    await ender.end(END_REASON_LAST_TOPIC_NO_REPLY, cfg.prompt.closing_line, interrupt=False)
+    f = worker.frames
+    check("ending after an empty reply: closing line then end-after-audio, reason recorded",
+          [type(x) for x in f] == [TTSSpeakFrame, EndWorkerFrame] and f[0].text == cfg.prompt.closing_line
+          and ender.reason == END_REASON_LAST_TOPIC_NO_REPLY)
+
+    bot_src = (ROOT / "bot.py").read_text(encoding="utf-8")
+    check("bot.py passes its empty-reply handler to interviewer_llm and checks the last topic",
+          "on_empty_reply=on_empty_reply" in bot_src and "last_topic_asked(" in bot_src)
 
 
 # ---------------------------------------------------------------- profile (Ticket 03)
@@ -1253,6 +1356,7 @@ async def main():
     await check_simulated_request(cfg)
     await check_simulation_loop(cfg)
     await check_reply_parsing_and_counting()
+    await check_empty_reply_retry(cfg)
     await check_rate_limiter()
     check_profile_schema_and_prompt()
     await check_profile_paths()

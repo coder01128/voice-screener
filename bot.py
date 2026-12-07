@@ -7,7 +7,8 @@ on VAD speech only (screener.turns), which interrupts the bot.
 The interview script comes from config/interview.json via screener.interview,
 the same code simulate.py uses. The bot ends the call itself, in code
 (screener.call_end), either when the LLM calls the end-interview tool after the
-last topic or when the call-length limit is reached. The transcript is saved to
+last topic, when Gemini sends an empty reply twice after the last topic, or
+when the call-length limit is reached. The transcript is saved to
 profiles/<call id>/ when the call ends, however it ends, then the candidate
 profile and role matches are built from it (screener.profile and
 screener.matching, the same code simulate.py uses). Recommendations start as
@@ -43,9 +44,15 @@ from pipecat.services.elevenlabs.tts import ElevenLabsTTSService
 from pipecat.transports.base_transport import BaseTransport, TransportParams
 from pipecat.workers.runner import WorkerRunner
 
-from screener.call_end import CallEnder, CallTimeLimit, WrapUpMuteStrategy, end_interview_tool
+from screener.call_end import (
+    END_REASON_LAST_TOPIC_NO_REPLY,
+    CallEnder,
+    CallTimeLimit,
+    WrapUpMuteStrategy,
+    end_interview_tool,
+)
 from screener.config import PROJECT_ROOT, ConfigError, load_voice_config, require_env
-from screener.interview import build_opening_line, load_interview_config
+from screener.interview import build_opening_line, last_topic_asked, load_interview_config
 from screener.latency import LatencyLog
 from screener.llm import RequestCounter, interviewer_llm
 from screener.matching import match_call
@@ -85,7 +92,24 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         settings=DeepgramSTTService.Settings(model=config.stt_model),
     )
 
-    llm = interviewer_llm(config, interview, env["GOOGLE_API_KEY"])
+    wrap_up_mute = WrapUpMuteStrategy()
+    ender = CallEnder(wrap_up_mute)
+    transcript = TranscriptRecorder()
+
+    async def on_empty_reply():
+        # Gemini sent no words and no tool call, twice. After the last topic
+        # that means the interview is done, so end it the normal way.
+        asked = [t["text"] for t in transcript.turns if t["speaker"] == INTERVIEWER]
+        if last_topic_asked(interview, asked):
+            logger.warning(f"Session {call_id}: no reply after the last topic; ending the call in code")
+            await ender.end(END_REASON_LAST_TOPIC_NO_REPLY, interview.prompt.closing_line, interrupt=False)
+        else:
+            logger.warning(
+                f"Session {call_id}: no reply before the last topic; waiting for the candidate "
+                f"(the {interview.max_call_seconds}s limit is the backstop)"
+            )
+
+    llm = interviewer_llm(config, interview, env["GOOGLE_API_KEY"], on_empty_reply=on_empty_reply)
     interviewer_requests = RequestCounter(llm)
 
     tts = ElevenLabsTTSService(
@@ -96,8 +120,6 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         ),
     )
 
-    wrap_up_mute = WrapUpMuteStrategy()
-    ender = CallEnder(wrap_up_mute)
     end_tool = end_interview_tool(
         interview.prompt.end_tool_name,
         interview.prompt.end_tool_description,
@@ -138,7 +160,6 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
 
     ender.attach(worker)
     runner = WorkerRunner(handle_sigint=runner_args.handle_sigint)
-    transcript = TranscriptRecorder()
     time_limit = CallTimeLimit(ender, interview.max_call_seconds, interview.prompt.time_limit_goodbye)
     call = {"started_at": None, "started_monotonic": None, "duration": None, "out_dir": None}
 

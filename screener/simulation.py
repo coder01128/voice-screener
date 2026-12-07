@@ -3,15 +3,16 @@
 The interviewer is the voice bot's: same system prompt, opening line, end tool
 and Gemini service (screener.llm.interviewer_llm). Endings mirror the voice
 call: the end tool adds the closing line; the turn limit (standing in for the
-5-minute limit) adds the time-limit goodbye. The transcript goes through the
+5-minute limit) adds the time-limit goodbye; an empty reply (after the retry
+in screener.llm) once the last topic is asked adds the closing line. The transcript goes through the
 same TranscriptRecorder, so it is identical in format to a voice transcript.
 """
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
-from screener.call_end import END_REASON_COMPLETE, END_REASON_TIME_LIMIT
-from screener.interview import InterviewConfig, build_opening_line
+from screener.call_end import END_REASON_COMPLETE, END_REASON_LAST_TOPIC_NO_REPLY, END_REASON_TIME_LIMIT
+from screener.interview import InterviewConfig, build_opening_line, last_topic_asked
 from screener.llm import Reply
 from screener.personas import SimulationConfig
 from screener.transcript import CANDIDATE, INTERVIEWER, TranscriptRecorder, now_iso
@@ -75,4 +76,9 @@ async def run_simulated_call(
             interviewer_says(interview.prompt.closing_line)
             return SimulatedCall(transcript, END_REASON_COMPLETE, turns + 1)
         if not r.text:
+            # Already retried once in screener.llm. Same rule as the voice bot.
+            asked = [t["text"] for t in transcript.turns if t["speaker"] == INTERVIEWER]
+            if last_topic_asked(interview, asked):
+                interviewer_says(interview.prompt.closing_line)
+                return SimulatedCall(transcript, END_REASON_LAST_TOPIC_NO_REPLY, turns + 1)
             return SimulatedCall(transcript, END_REASON_NO_INTERVIEWER_REPLY, turns)

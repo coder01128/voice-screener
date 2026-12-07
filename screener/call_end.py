@@ -5,6 +5,9 @@ Both ways a call ends on the bot's side use CallEnder.end():
   covered; code then speaks the closing line from config and ends the call.
 - time limit: CallTimeLimit fires after max_call_seconds; code cuts off the
   bot, speaks the time-limit goodbye from config and ends the call.
+- no reply after the last topic: Gemini sent nothing (no words, no tool call)
+  even after a retry, and the last topic's question has been asked; code
+  speaks the closing line and ends the call, as if the tool had been called.
 
 The goodbye is queued ahead of an EndWorkerFrame, not an EndFrame. An EndFrame
 entering at the pipeline source reaches the SmallWebRTC input transport first,
@@ -32,6 +35,9 @@ from pipecat.turns.user_mute.base_user_mute_strategy import BaseUserMuteStrategy
 
 END_REASON_COMPLETE = "interview_complete"
 END_REASON_TIME_LIMIT = "time_limit"
+# Gemini sent no words and no tool call twice after the last topic was asked,
+# so code ended the call with the normal closing line (see screener.llm).
+END_REASON_LAST_TOPIC_NO_REPLY = "last_topic_no_reply"
 
 
 class WrapUpMuteStrategy(BaseUserMuteStrategy):

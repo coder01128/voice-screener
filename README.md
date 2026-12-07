@@ -20,7 +20,7 @@ All candidate data in this repo is invented. Nothing is ever sent to anyone: no 
    - salary expectation (optional; declining is accepted)
 3. You can interrupt Sam at any time. It stops talking and listens.
 4. Sam ends the call in one of two ways:
-   - after the last topic, by saying the closing line and hanging up
+   - after the last topic, by saying the closing line and hanging up. If Gemini sends back nothing at that point (no words and no hang-up call, even after one retry), code says the closing line and hangs up instead, so the call never sits silent.
    - at five minutes, with a polite goodbye (enforced by a timer in code)
 5. The transcript is saved, and Gemini turns it into a profile that is checked against a JSON Schema. Every evidence turn number is checked in code against the transcript.
 6. Gemini rates each role requirement as met, partly met, not met or unknown. Code turns those ratings into **advance**, **follow up** (with the questions to ask) or **not a fit**.
@@ -310,6 +310,7 @@ Edit a topic's question in `interview.json` and the next call asks the new wordi
 - **The 5-minute stop is in code.** A prompt can be ignored; a timer can't. The bot hangs up itself, after the goodbye finishes playing.
 - **A text simulation mode.** It tests the profile and matching logic against known answers without spending voice credit. The interviewer prompt and Gemini service come from shared code, so a simulated call tests the same interviewer as a voice call. Simulated and voice transcripts use the same format, and nothing downstream branches on which mode produced them.
 - **Ground truth on the personas.** The profile is checked against facts written before the call, so accuracy is measured rather than eyeballed. The model playing the candidate only ever sees the `card` section.
+- **An empty Gemini reply is retried once.** Flash-Lite occasionally replies with nothing at all, and the call then goes silent. The reply is held back until it contains words or a tool call. An empty one is re-sent once. If it's still empty after the last topic, code ends the call. Before the last topic, the 5-minute timer is the backstop.
 - **Candidate turns start on voice activity only.** Pipecat's default also starts a turn when a transcript arrives. Late transcript segments then cut Sam off and made it ask the candidate to repeat answers it already had.
 - **Headphones, not a mute.** Echo from laptop speakers can make the bot interrupt itself. The fix is headphones, not muting the candidate's microphone in code. The only time the candidate is muted is the final goodbye, after the interview is over.
 
