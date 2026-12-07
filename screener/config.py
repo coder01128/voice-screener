@@ -44,6 +44,17 @@ class VoiceConfig:
     # retry_wait_secs and doubling it each time (screener.postcall).
     llm_post_call_retry_wait_secs: float
     llm_post_call_error_retries: int
+    # Seconds of silence before Silero VAD reports that the candidate stopped
+    # speaking. Only then does Smart Turn judge whether the turn is over.
+    # Pipecat's 0.2s default let mid-sentence pauses end the candidate's turn,
+    # so Sam replied to half an answer and asked for things already said.
+    # Higher = fewer cut-ins, but Sam replies that much later.
+    vad_stop_secs: float
+
+
+# Smart Turn ends a turn after 3s of silence on its own (SmartTurnParams), so
+# a VAD wait at or above that would make the setting meaningless.
+MAX_VAD_STOP_SECS = 3.0
 
 
 def read_json(path: Path) -> dict:
@@ -87,6 +98,11 @@ def load_voice_config(path: Path = VOICE_CONFIG_PATH) -> VoiceConfig:
     error_retries = llm.get("post_call_error_retries")
     if isinstance(error_retries, bool) or not isinstance(error_retries, int) or error_retries < 0:
         raise ConfigError(f"{path.name}: 'llm.post_call_error_retries' must be a whole number, zero or more")
+    vad_stop = data.get("vad", {}).get("stop_secs")
+    if isinstance(vad_stop, bool) or not isinstance(vad_stop, (int, float)) or not 0 < vad_stop < MAX_VAD_STOP_SECS:
+        raise ConfigError(
+            f"{path.name}: 'vad.stop_secs' must be a number of seconds above 0 and below {MAX_VAD_STOP_SECS:g}"
+        )
 
     return VoiceConfig(
         stt_model=require_str(data, "stt.model", path.name),
@@ -97,6 +113,7 @@ def load_voice_config(path: Path = VOICE_CONFIG_PATH) -> VoiceConfig:
         llm_max_requests_per_minute=rpm,
         llm_post_call_retry_wait_secs=float(wait),
         llm_post_call_error_retries=error_retries,
+        vad_stop_secs=float(vad_stop),
     )
 
 

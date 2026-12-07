@@ -17,5 +17,8 @@
   },
   "tts": {
     "model": "eleven_flash_v2_5"
+  },
+  "vad": {
+    "stop_secs": 0.8
   }
 }

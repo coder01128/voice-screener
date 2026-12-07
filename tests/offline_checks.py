@@ -343,7 +343,20 @@ def check_voice_config():
         "zero requests per minute": lambda d: d["llm"].__setitem__("max_requests_per_minute", 0),
         "negative retry wait": lambda d: d["llm"].__setitem__("post_call_retry_wait_secs", -1),
         "fractional error retries": lambda d: d["llm"].__setitem__("post_call_error_retries", 1.5),
+        "missing VAD pause": lambda d: d.pop("vad"),
+        "zero VAD pause": lambda d: d["vad"].__setitem__("stop_secs", 0),
+        "VAD pause as long as Smart Turn's own 3s cut-off": lambda d: d["vad"].__setitem__("stop_secs", 3),
+        "VAD pause as text": lambda d: d["vad"].__setitem__("stop_secs", "0.8"),
     }
+    check("candidate pause before Sam may reply is longer than Pipecat's 0.2s default",
+          0.2 < vc.vad_stop_secs < 3, f"{vc.vad_stop_secs}s")
+    from pipecat.audio.vad.silero import SileroVADAnalyzer
+    from pipecat.audio.vad.vad_analyzer import VADParams
+    vad = SileroVADAnalyzer(params=VADParams(stop_secs=vc.vad_stop_secs))
+    check("Silero accepts the configured pause", vad.params.stop_secs == vc.vad_stop_secs)
+    bot_src = (ROOT / "bot.py").read_text(encoding="utf-8")
+    check("bot.py passes the configured pause to Silero",
+          "SileroVADAnalyzer(params=VADParams(stop_secs=config.vad_stop_secs))" in bot_src)
     with tempfile.TemporaryDirectory() as tmp:
         bom = Path(tmp) / "bom.json"
         bom.write_bytes(b"\xef\xbb\xbf" + VOICE_CONFIG_PATH.read_bytes())

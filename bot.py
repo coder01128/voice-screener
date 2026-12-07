@@ -27,6 +27,7 @@ from dotenv import load_dotenv
 from loguru import logger
 
 from pipecat.audio.vad.silero import SileroVADAnalyzer
+from pipecat.audio.vad.vad_analyzer import VADParams
 from pipecat.frames.frames import TTSSpeakFrame
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
@@ -83,7 +84,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     call_id = datetime.now().strftime("%Y%m%d-%H%M%S")
     logger.info(
         f"Session {call_id}: stt={config.stt_model} llm={config.llm_model} tts={config.tts_model} "
-        f"limit={interview.max_call_seconds}s llm_retry="
+        f"limit={interview.max_call_seconds}s vad_stop={config.vad_stop_secs}s llm_retry="
         f"{f'{config.llm_first_reply_timeout_secs}s' if config.llm_retry_if_slow_to_start else 'off'}"
     )
 
@@ -130,7 +131,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
         context,
         user_params=LLMUserAggregatorParams(
-            vad_analyzer=SileroVADAnalyzer(),
+            vad_analyzer=SileroVADAnalyzer(params=VADParams(stop_secs=config.vad_stop_secs)),
             user_turn_strategies=candidate_turn_strategies(),
             user_mute_strategies=[wrap_up_mute],
         ),
